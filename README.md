@@ -17,3 +17,7 @@ The card sits in the left column of the DP-4 widget grid (photo frame, Weather, 
 ## Tests
 
 `python3 -m unittest discover -s tests`
+
+## Staying clickable over a video wallpaper
+
+While a video wallpaper plays, Omarchy shows a transparent full-screen `omarchy-background` window on the same bottom layer as the desktop widgets, to catch desktop double-clicks. Hyprland stacks windows in a layer by the order they appear, so whenever that catcher appears after the widget it sits on top and swallows every click. `StayClickable.qml` watches Hyprland's `openlayer>>omarchy-background` event and, 150ms later, moves the widget to the background layer for 80ms and back, which puts it on top of the bottom layer again. Pinned widgets are on the overlay layer and are unaffected. `StayClickable.qml` is identical in all six desktop widgets.

@@ -37,7 +37,8 @@ PanelWindow {
   color: "transparent"
 
   WlrLayershell.namespace: "omarchy-weather-widget"
-  WlrLayershell.layer: isPinned ? WlrLayer.Overlay : WlrLayer.Bottom
+  StayClickable { id: stay }
+  WlrLayershell.layer: isPinned ? WlrLayer.Overlay : stay.hopping ? WlrLayer.Background : WlrLayer.Bottom
   WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
   exclusionMode: ExclusionMode.Ignore
 
