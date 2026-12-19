@@ -1,204 +1,128 @@
 import QtQuick
 import QtQuick.Layouts
-import qs.Commons as Commons
 
+// Glass weather card: where and what in the header, the temperature large
+// beside its condition icon, and the next three readings as small tiles.
 Rectangle {
   id: root
 
   property var pluginService: null
   property var weatherData: null
 
+  Glass { id: g }
+
   readonly property bool isPinned: pluginService ? pluginService.isPinned : false
   readonly property bool autohideEnabled: pluginService ? pluginService.autohideEnabled : false
+  readonly property bool hasReading: !!weatherData && weatherData.currentTemp !== null
+    && weatherData.currentTemp !== undefined && weatherData.status !== "error"
+  readonly property bool stale: hasReading && weatherData.stale === true
+  readonly property string location: weatherData && weatherData.location ? String(weatherData.location) : "Weather"
+  readonly property string condition: hasReading && weatherData.condition ? String(weatherData.condition) : ""
+  readonly property var forecastList: hasReading && weatherData.forecast ? weatherData.forecast : []
 
-  readonly property color themeAccent: (Commons.Color.bar && Commons.Color.bar.active)
-    ? Commons.Color.bar.active : Commons.Color.accent
-
-  readonly property int currentTemp: weatherData && weatherData.currentTemp !== undefined
-    ? Number(weatherData.currentTemp) : 27
-  readonly property string iconName: weatherData && weatherData.icon
-    ? String(weatherData.icon) : "rainy"
-  readonly property string subtitleText: weatherData && weatherData.subtitle
-    ? String(weatherData.subtitle) : "Kyoto · Light rain shower · 80%"
-  readonly property var forecastList: weatherData && weatherData.forecast
-    ? weatherData.forecast : [
-        {"time": "12h", "temp": 29, "icon": "rainy"},
-        {"time": "15h", "temp": 29, "icon": "rainy"},
-        {"time": "18h", "temp": 26, "icon": "rainy"}
-      ]
+  function glyph(icon) {
+    if (icon === "sunny" || icon === "clear_day") return "󰖙"
+    if (icon === "clear_night") return "󰖔"
+    if (icon === "partly_cloudy_day") return "󰖕"
+    if (icon === "snowy") return "󰼶"
+    if (icon === "thunderstorm") return "󰖓"
+    if (icon === "rainy") return "󰖗"
+    if (icon === "foggy") return "󰖑"
+    return "󰖐"
+  }
 
   implicitWidth: 390
-  implicitHeight: 165
-  radius: Commons.Style.space(16)
-  color: Qt.rgba(Commons.Color.background.r, Commons.Color.background.g, Commons.Color.background.b, 0.85)
+  implicitHeight: content.implicitHeight + 2 * g.pad
+  radius: g.radius
+  color: g.card
   border.width: 1
-  border.color: Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.30)
-  clip: true
+  border.color: g.cardBorder
 
-  RowLayout {
-    anchors.fill: parent
-    anchors.margins: Commons.Style.space(16)
-    spacing: Commons.Style.space(14)
+  ColumnLayout {
+    id: content
+    x: g.pad; y: g.pad
+    width: parent.width - 2 * g.pad
+    spacing: 12
 
-    // 1. Large Weather Icon (Left)
-    WeatherIcon {
-      id: mainIcon
-      iconName: root.iconName
-      strokeColor: Commons.Color.foreground
-      accentColor: root.themeAccent
-      implicitWidth: 76
-      implicitHeight: 76
-      Layout.alignment: Qt.AlignVCenter
-    }
-
-    // 2. Thermometer Gauge (Middle)
-    ThermometerGauge {
-      id: thermometer
-      temperature: root.currentTemp
-      mercuryColor: root.themeAccent
-      borderColor: Commons.Color.foreground
-      implicitWidth: 36
-      implicitHeight: 110
-      Layout.alignment: Qt.AlignVCenter
-    }
-
-    // 3. Right Details Column
-    ColumnLayout {
+    RowLayout {
       Layout.fillWidth: true
-      Layout.fillHeight: true
-      spacing: Commons.Style.space(4)
-
-      // Header row: Large Temperature Readout + Auto-hide / Pin Controls
-      RowLayout {
+      spacing: 8
+      Rectangle {
+        Layout.preferredWidth: 34; Layout.preferredHeight: 34
+        radius: 17
+        color: g.accentSoft
+        Txt { anchors.centerIn: parent; text: root.hasReading ? root.glyph(root.weatherData.icon) : "󰖐"; font.pixelSize: 17; color: g.accent }
+      }
+      ColumnLayout {
         Layout.fillWidth: true
-        spacing: Commons.Style.space(8)
+        spacing: 0
+        Txt { Layout.fillWidth: true; text: root.location; font.pixelSize: g.title; font.weight: Font.Bold }
+        Txt {
+          Layout.fillWidth: true
+          text: !root.weatherData ? "Reading…"
+            : !root.hasReading ? "Weather unavailable"
+            : root.condition + "  󰖎 " + root.weatherData.humidity + "%  󰖝 " + root.weatherData.windSpeed + " km/h" + (root.stale ? " · last known" : "")
+          font.pixelSize: g.caption
+          color: root.hasReading && !root.stale ? g.quiet : g.warning
+        }
+      }
+      IconButton {
+        icon: root.autohideEnabled ? "󰘖" : "󱊒"
+        checked: root.autohideEnabled
+        tip: "Auto-hide at the left edge"
+        onClicked: if (root.pluginService) root.pluginService.toggleAutohide()
+      }
+      IconButton {
+        icon: root.isPinned ? "󰐃" : "󰤱"
+        checked: root.isPinned
+        tip: "Pin above applications"
+        onClicked: if (root.pluginService) root.pluginService.togglePin()
+      }
+    }
 
-        Text {
-          text: root.currentTemp + "°"
-          color: Commons.Color.foreground
-          font.family: Commons.Style.font.family
-          font.pixelSize: 34
+    RowLayout {
+      Layout.fillWidth: true
+      spacing: 12
+
+      Txt {
+        Layout.preferredWidth: 58
+        Layout.alignment: Qt.AlignVCenter
+        visible: root.hasReading
+        horizontalAlignment: Text.AlignHCenter
+        text: root.hasReading ? root.glyph(root.weatherData.icon) : ""
+        font.pixelSize: 50
+        color: g.accent
+        elide: Text.ElideNone
+      }
+
+      ColumnLayout {
+        Layout.fillWidth: true
+        Layout.alignment: Qt.AlignVCenter
+        spacing: 0
+        Txt {
+          text: root.hasReading ? Math.round(Number(root.weatherData.currentTemp)) + "°" : "—"
+          font.pixelSize: g.big
           font.weight: Font.Bold
         }
-
-        Item { Layout.fillWidth: true }
-
-        // AUTO-HIDE TOGGLE BUTTON
-        Rectangle {
-          width: 28
-          height: 28
-          radius: 6
-          color: root.autohideEnabled
-            ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.25)
-            : (autohideHover.containsMouse ? Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.12) : "transparent")
-          border.width: 1
-          border.color: root.autohideEnabled
-            ? root.themeAccent : Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.18)
-
-          Text {
-            anchors.centerIn: parent
-            text: root.autohideEnabled ? "󰘖" : "󱊒"
-            color: root.autohideEnabled ? root.themeAccent : Commons.Color.foreground
-            font.family: Commons.Style.font.family
-            font.pixelSize: 14
-          }
-
-          MouseArea {
-            id: autohideHover
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-              if (root.pluginService) root.pluginService.toggleAutohide()
-            }
-          }
-        }
-
-        // PIN TOGGLE BUTTON
-        Rectangle {
-          width: 28
-          height: 28
-          radius: 6
-          color: root.isPinned
-            ? Qt.rgba(root.themeAccent.r, root.themeAccent.g, root.themeAccent.b, 0.25)
-            : (pinHover.containsMouse ? Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.12) : "transparent")
-          border.width: 1
-          border.color: root.isPinned
-            ? root.themeAccent : Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.18)
-
-          Text {
-            anchors.centerIn: parent
-            text: root.isPinned ? "󰐃" : "󰤱"
-            color: root.isPinned ? root.themeAccent : Commons.Color.foreground
-            font.family: Commons.Style.font.family
-            font.pixelSize: 14
-          }
-
-          MouseArea {
-            id: pinHover
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-              if (root.pluginService) root.pluginService.togglePin()
-            }
-          }
-        }
       }
 
-      // Location & Condition Subtitle
-      Text {
-        text: root.subtitleText
-        color: Commons.Color.muted
-        font.family: Commons.Style.font.family
-        font.pixelSize: Commons.Style.font.caption
-        Layout.fillWidth: true
-        elide: Text.ElideRight
-      }
-
-      Item { Layout.preferredHeight: 6 }
-
-      // 3-Column Hourly Forecast Row
-      RowLayout {
-        Layout.fillWidth: true
-        spacing: Commons.Style.space(20)
-
-        Repeater {
-          model: root.forecastList
-
-          ColumnLayout {
-            required property var modelData
-
-            Layout.alignment: Qt.AlignHCenter
+      // The next three readings, three hours apart.
+      Repeater {
+        model: root.forecastList
+        Rectangle {
+          required property var modelData
+          Layout.preferredWidth: 54
+          Layout.preferredHeight: 74
+          radius: 14
+          color: g.panel
+          border.width: 1
+          border.color: g.panelBorder
+          Column {
+            anchors.centerIn: parent
             spacing: 2
-
-            // Time e.g. 12h
-            Text {
-              text: modelData.time ? String(modelData.time) : ""
-              color: Commons.Color.muted
-              font.family: Commons.Style.font.family
-              font.pixelSize: Commons.Style.font.caption - 1
-              Layout.alignment: Qt.AlignHCenter
-            }
-
-            // Small Weather Icon
-            Text {
-              text: modelData.icon === "sunny" || modelData.icon === "clear_day" ? "󰖙" : (modelData.icon === "snowy" ? "󰼶" : "󰖗")
-              color: root.themeAccent
-              font.family: Commons.Style.font.family
-              font.pixelSize: 16
-              Layout.alignment: Qt.AlignHCenter
-            }
-
-            // Forecast Temp e.g. 29°
-            Text {
-              text: modelData.temp !== undefined ? (modelData.temp + "°") : "--"
-              color: Commons.Color.foreground
-              font.family: Commons.Style.font.family
-              font.pixelSize: Commons.Style.font.caption
-              font.weight: Font.DemiBold
-              Layout.alignment: Qt.AlignHCenter
-            }
+            Txt { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.time ? String(modelData.time) : ""; font.pixelSize: g.caption; color: g.quiet }
+            Txt { anchors.horizontalCenter: parent.horizontalCenter; text: root.glyph(modelData.icon); font.pixelSize: 18; color: g.accent }
+            Txt { anchors.horizontalCenter: parent.horizontalCenter; text: modelData.temp !== undefined ? modelData.temp + "°" : "—"; font.pixelSize: g.small; font.weight: Font.DemiBold }
           }
         }
       }

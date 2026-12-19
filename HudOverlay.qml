@@ -3,14 +3,12 @@ import Quickshell
 import Quickshell.Wayland
 import qs.Commons as Commons
 
+// Left column of the DP-4 widget grid, between the photo frame and System.
+// The grid uses plain pixels so neighbouring widgets keep exact 16px gaps.
 PanelWindow {
   id: hudWindow
 
   property var pluginService: null
-  property string targetScreenName: "DP-4"
-
-  readonly property color themeAccent: (Commons.Color.bar && Commons.Color.bar.active)
-    ? Commons.Color.bar.active : Commons.Color.accent
 
   readonly property bool isPinned: pluginService ? pluginService.isPinned : false
   readonly property bool autohideEnabled: pluginService ? pluginService.autohideEnabled : false
@@ -19,24 +17,19 @@ PanelWindow {
 
   readonly property int cardWidth: 390
   readonly property int edgeRevealSize: 14
-  readonly property int horizontalInset: Commons.Style.space(16)
+  readonly property int horizontalInset: 16
+  readonly property int gridTop: 562
 
-  screen: {
-    const list = Quickshell.screens || []
-    for (let i = 0; i < list.length; i++) {
-      if (list[i] && list[i].name === targetScreenName) return list[i]
-    }
-    return list.length > 1 ? list[1] : (list.length > 0 ? list[0] : null)
-  }
+  Glass { id: g }
 
   anchors {
     top: true
-    right: true
+    left: true
   }
 
   margins {
-    top: Commons.Style.space(576)
-    right: 0
+    top: gridTop
+    left: 0
   }
 
   implicitWidth: cardWidth + horizontalInset
@@ -49,7 +42,7 @@ PanelWindow {
   exclusionMode: ExclusionMode.Ignore
 
   mask: Region {
-    x: hudWindow.isRevealed ? 0 : (hudWindow.width - hudWindow.edgeRevealSize)
+    x: 0
     y: 0
     width: hudWindow.isRevealed ? hudWindow.width : hudWindow.edgeRevealSize
     height: hudWindow.height
@@ -71,17 +64,15 @@ PanelWindow {
   }
 
   function requestHide() {
-    if (hudWindow.autohideEnabled) {
-      autoHideTimer.restart()
-    }
+    if (hudWindow.autohideEnabled) autoHideTimer.restart()
   }
 
-  // Right Edge Trigger Sensor (when collapsed)
+  // Left-edge sensor while collapsed.
   MouseArea {
     id: edgeHoverArea
     anchors.top: parent.top
     anchors.bottom: parent.bottom
-    anchors.right: parent.right
+    anchors.left: parent.left
     width: hudWindow.edgeRevealSize
     hoverEnabled: true
     acceptedButtons: Qt.NoButton
@@ -95,19 +86,17 @@ PanelWindow {
     width: hudWindow.cardWidth
     height: card.implicitHeight
     anchors.top: parent.top
-    x: hudWindow.isRevealed ? 0 : (parent.width - hudWindow.edgeRevealSize)
+    x: hudWindow.isRevealed ? hudWindow.horizontalInset : (hudWindow.edgeRevealSize - hudWindow.cardWidth)
 
     Behavior on x {
-      NumberAnimation { duration: 320; easing.type: Easing.OutCubic }
+      NumberAnimation { duration: g.duration(320); easing.type: Easing.OutCubic }
     }
 
-    MouseArea {
+    // A HoverHandler keeps the card open while the pointer is on its buttons.
+    HoverHandler {
       id: cardHoverArea
-      anchors.fill: parent
-      hoverEnabled: true
-      acceptedButtons: Qt.NoButton
-      onEntered: hudWindow.requestShow()
-      onExited: hudWindow.requestHide()
+      readonly property bool containsMouse: hovered
+      onHoveredChanged: hovered ? hudWindow.requestShow() : hudWindow.requestHide()
     }
 
     WeatherCard {
@@ -118,19 +107,19 @@ PanelWindow {
     }
   }
 
-  // Edge Grab Handle Pill (when collapsed in auto-hide mode)
+  // Grab handle against the left edge while collapsed.
   Rectangle {
-    anchors.left: cardWrapper.left
+    anchors.right: cardWrapper.right
     anchors.verticalCenter: cardWrapper.verticalCenter
     width: 6
     height: 80
     radius: 3
-    color: hudWindow.themeAccent
+    color: g.accent
     opacity: hudWindow.isRevealed ? 0 : 0.85
     z: 90
 
     Behavior on opacity {
-      NumberAnimation { duration: 200 }
+      NumberAnimation { duration: g.duration(200) }
     }
   }
 }
