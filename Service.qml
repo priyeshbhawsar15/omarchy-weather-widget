@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "ScreenTarget.js" as ScreenTarget
 
 Scope {
   id: root
@@ -17,6 +18,7 @@ Scope {
 
   property var weatherData: null
   property string lastUpdatedText: ""
+  property string targetScreen: ""
   property bool hudVisible: true
   property bool isPinned: false
   property bool autohideEnabled: false
@@ -98,6 +100,22 @@ Scope {
     onTextChanged: root.loadSettings(settingsWatcher.text())
   }
 
+  FileView {
+    id: configWatcher
+    path: root.homeDir + "/.config/omarchy/weather-widget.json"
+    printErrors: false
+    watchChanges: true
+    onFileChanged: reload()
+    onLoaded: {
+      try {
+        const config = JSON.parse(configWatcher.text())
+        root.targetScreen = typeof config.targetScreen === "string" ? config.targetScreen : ""
+      } catch (error) {
+        console.warn("weather-widget: invalid screen configuration", error)
+      }
+    }
+  }
+
   Process {
     id: saveSettingsProc
   }
@@ -141,8 +159,7 @@ Scope {
   Variants {
     model: {
       const screens = Quickshell.screens || []
-      const target = screens.find(screen => screen.name === "DP-4")
-      const selected = target || screens[1] || screens[0]
+      const selected = ScreenTarget.chooseScreen(screens, root.targetScreen)
       return selected ? [selected] : []
     }
     HudOverlay {

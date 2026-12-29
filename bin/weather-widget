@@ -148,30 +148,37 @@ def fetch_weather():
                 "windSpeed": round(wind),
                 "subtitle": f"{location_name} · {condition_text} · {round(humidity)}%",
                 "forecast": forecast_items,
+                "stale": False,
                 "error": None
             }
             save_state(result)
             return result
     except Exception as e:
+        # Never invent weather: keep the last real reading, marked stale, or
+        # report that there is none.
+        previous = read_state()
+        if previous.get("currentTemp") is not None and previous.get("status") in ("ok", "stale"):
+            previous.update({"status": "stale", "stale": True, "error": type(e).__name__})
+            save_state(previous)
+            return previous
         err_result = {
             "status": "error",
             "lastUpdated": int(time.time()),
             "location": location_name,
-            "currentTemp": 27,
-            "condition": "Light Rain Shower",
-            "icon": "rainy",
-            "humidity": 80,
-            "windSpeed": 5,
-            "subtitle": f"{location_name} · Light Rain Shower · 80%",
-            "forecast": [
-                {"time": "12h", "temp": 29, "icon": "rainy"},
-                {"time": "15h", "temp": 29, "icon": "rainy"},
-                {"time": "18h", "temp": 26, "icon": "rainy"}
-            ],
-            "error": str(e)
+            "currentTemp": None,
+            "condition": "",
+            "forecast": [],
+            "error": type(e).__name__,
         }
         save_state(err_result)
         return err_result
+
+def read_state():
+    try:
+        state = json.loads(STATE_FILE.read_text())
+        return state if isinstance(state, dict) else {}
+    except (OSError, ValueError):
+        return {}
 
 def save_state(state):
     STATE_DIR.mkdir(parents=True, exist_ok=True)
