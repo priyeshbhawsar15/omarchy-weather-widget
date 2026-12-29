@@ -1,6 +1,6 @@
 # Weather Widget for Omarchy
 
-Current weather and the next three readings from Open-Meteo, as a glass desktop card on monitor DP-4.
+Current weather and the next three readings from Open-Meteo, as a glass desktop card on the monitor named by `targetScreen` in `~/.config/omarchy/weather-widget.json` (second screen, then first, when it is absent). Changes apply without a shell restart.
 
 ## Look and placement
 
